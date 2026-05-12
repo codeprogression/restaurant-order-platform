@@ -9,6 +9,7 @@ import com.codeprogression.rop.db.MenuDAO
 import com.codeprogression.rop.db.MenuItemDAO
 import com.codeprogression.rop.db.OrderDAO
 import com.codeprogression.rop.db.RestaurantDAO
+import com.codeprogression.rop.health.PulsarHealthCheck
 import com.codeprogression.rop.messaging.OrderEventConsumer
 import com.codeprogression.rop.messaging.OrderSyncProcessor
 import io.dropwizard.core.Application
@@ -62,6 +63,9 @@ class RestaurantOrderPlatformApp : Application<RestaurantOrderPlatformConfig>() 
             processor
         )
         environment.lifecycle().manage(orderConsumer)
+
+        // Register health checks
+        environment.healthChecks().register("pulsar", PulsarHealthCheck(config.pulsar))
     }
 }
 
