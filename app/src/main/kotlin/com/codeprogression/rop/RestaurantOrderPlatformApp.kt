@@ -8,6 +8,8 @@ import com.codeprogression.rop.db.LocationDAO
 import com.codeprogression.rop.db.MenuDAO
 import com.codeprogression.rop.db.MenuItemDAO
 import com.codeprogression.rop.db.RestaurantDAO
+import com.codeprogression.rop.messaging.OrderEventConsumer
+import com.codeprogression.rop.messaging.OrderSyncProcessor
 import io.dropwizard.core.Application
 import io.dropwizard.core.setup.Bootstrap
 import io.dropwizard.core.setup.Environment
@@ -49,6 +51,15 @@ class RestaurantOrderPlatformApp : Application<RestaurantOrderPlatformConfig>() 
         environment.jersey().register(LocationResource(locationDao, restaurantDao))
         environment.jersey().register(MenuResource(menuDao, locationDao))
         environment.jersey().register(MenuItemResource(menuItemDao, menuDao))
+
+        // Wire up Pulsar order event consumer as a managed lifecycle object
+        val processor = OrderSyncProcessor()
+        val orderConsumer = OrderEventConsumer(
+            config.pulsar,
+            environment.objectMapper,
+            processor
+        )
+        environment.lifecycle().manage(orderConsumer)
     }
 }
 
