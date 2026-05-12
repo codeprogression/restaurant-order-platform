@@ -7,6 +7,7 @@ import com.codeprogression.rop.api.RestaurantResource
 import com.codeprogression.rop.db.LocationDAO
 import com.codeprogression.rop.db.MenuDAO
 import com.codeprogression.rop.db.MenuItemDAO
+import com.codeprogression.rop.db.OrderDAO
 import com.codeprogression.rop.db.RestaurantDAO
 import com.codeprogression.rop.messaging.OrderEventConsumer
 import com.codeprogression.rop.messaging.OrderSyncProcessor
@@ -53,7 +54,8 @@ class RestaurantOrderPlatformApp : Application<RestaurantOrderPlatformConfig>() 
         environment.jersey().register(MenuItemResource(menuItemDao, menuDao))
 
         // Wire up Pulsar order event consumer as a managed lifecycle object
-        val processor = OrderSyncProcessor()
+        val orderDao = jdbi.onDemand(OrderDAO::class.java)
+        val processor = OrderSyncProcessor(orderDao, environment.objectMapper, environment.metrics())
         val orderConsumer = OrderEventConsumer(
             config.pulsar,
             environment.objectMapper,
