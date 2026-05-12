@@ -1,0 +1,30 @@
+server:
+  applicationConnectors:
+    - type: http
+      port: 8080
+  adminConnectors:
+    - type: http
+      port: 8081
+
+database:
+  driverClass: org.postgresql.Driver
+  url: jdbc:postgresql://localhost:5432/restaurant_order_platform
+  user: rop
+  password: rop
+  maxWaitForConnection: 1s
+  validationQuery: "SELECT 1"
+  initialSize: 2
+  minSize: 2
+  maxSize: 8
+
+pulsar:
+  serviceUrl: pulsar://localhost:6650
+  topic: persistent://public/default/order-events
+  subscription: order-sync
+  deadLetterTopic: persistent://public/default/order-events-dlq
+  maxRedeliverCount: 3
+
+logging:
+  level: INFO
+  loggers:
+    com.codeprogression.rop: DEBUG

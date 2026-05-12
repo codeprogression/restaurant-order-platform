@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: rop
+      POSTGRES_PASSWORD: rop
+      POSTGRES_DB: restaurant_order_platform
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  pulsar:
+    image: apachepulsar/pulsar:4.0.4
+    command: bin/pulsar standalone
+    ports:
+      - "6650:6650"
+      - "18080:8080"
+    volumes:
+      - pulsardata:/pulsar/data
+
+volumes:
+  pgdata:
+  pulsardata:
