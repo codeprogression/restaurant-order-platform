@@ -170,3 +170,6 @@ build
 
 # Ignore Kotlin plugin data
 .kotlin
+
+# Local session context (not for version control)
+CONTEXT.md

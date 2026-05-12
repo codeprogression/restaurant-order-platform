@@ -46,6 +46,12 @@ tasks.named<Test>("test") {
     useJUnitPlatform()
 }
 
+tasks.register<JavaExec>("generateOrders") {
+    description = "Publish sample order events to local Pulsar for smoke testing"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.codeprogression.rop.scripts.GenerateOrdersKt")
+}
+
 tasks.shadowJar {
     mergeServiceFiles()
     archiveBaseName.set("restaurant-order-platform")

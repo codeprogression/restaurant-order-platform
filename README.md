@@ -18,43 +18,78 @@ Kotlin + DropWizard REST platform for multi-tenant restaurant order management. 
 ## Project Structure
 
 ```
-src/main/kotlin/com/codeprogression/rop/
+app/src/main/kotlin/com/codeprogression/rop/
 ├── RestaurantOrderPlatformApp.kt    # DropWizard Application entry point
 ├── RestaurantOrderPlatformConfig.kt # DropWizard Configuration
+├── config/       # PulsarConfig and other config classes
 ├── api/          # JAX-RS resource classes (REST endpoints)
 ├── core/         # Domain model classes
 ├── db/           # JDBI DAO interfaces
 ├── messaging/    # Pulsar consumer, producer, and sync processor
-├── flags/        # Feature flag evaluation and rollout logic
-└── health/       # DropWizard health checks
+├── health/       # DropWizard health checks
+└── scripts/      # GenerateOrders smoke-test script
 
-src/main/resources/
+app/src/main/resources/
 ├── config.yml           # DropWizard runtime config
 └── migrations/          # Flyway SQL migration files (V1__, V2__, etc.)
 
-src/test/kotlin/com/codeprogression/rop/
+app/src/test/kotlin/com/codeprogression/rop/
 ├── api/            # Resource unit tests (DropWizard ResourceExtension)
-├── messaging/      # OrderSyncProcessor unit tests
-├── flags/          # FeatureFlagService unit tests
-└── integration/    # Testcontainers integration tests
+└── messaging/      # OrderSyncProcessor unit tests
 ```
+
+## Prerequisites
+
+- JDK 17+
+- Docker & Docker Compose
+- PostgreSQL client tools (`brew install libpq`, then `export PATH="/opt/homebrew/opt/libpq/bin:$PATH"`)
 
 ## Build & Run
 
 ```bash
-# Build
+# Build and run tests
 ./gradlew build
 
-# Run locally (requires Postgres + Pulsar via Docker Compose)
-docker-compose up -d postgres pulsar
+# Start infrastructure (Postgres + Pulsar)
+docker compose up -d
+
+# Start the application (API on :8080, admin on :8081)
 ./gradlew run --args="server src/main/resources/config.yml"
 
-# Full stack
-docker-compose up
+# Run the smoke-test script (publishes sample order events to Pulsar)
+# Requires a valid locationId — create a restaurant + location first via the API
+curl -s -X POST http://localhost:8080/restaurants \
+  -H "Content-Type: application/json" -d '{"name":"Test Diner"}'
+# Use the returned restaurant ID to create a location:
+curl -s -X POST http://localhost:8080/restaurants/{restaurantId}/locations \
+  -H "Content-Type: application/json" -d '{"name":"Main St","address":"123 Main St"}'
+# Then run the script with the returned location ID:
+# Each run generates fresh UUIDs, so orders accumulate across runs.
+# Reuse the same locationId on subsequent runs.
+./gradlew app:generateOrders --args="{locationId}"
 
-# Run tests
+# Verify orders in the database
+PGPASSWORD=rop psql -h localhost -U rop -d restaurant_order_platform \
+  -c "SELECT id, status, total_cents FROM orders ORDER BY created_at"
+
+# Run unit tests only
 ./gradlew test
 ```
+
+## API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET/POST | `/restaurants` | List / create restaurants |
+| GET/PUT/DELETE | `/restaurants/{id}` | Get / update / delete a restaurant |
+| GET/POST | `/restaurants/{restaurantId}/locations` | List / create locations |
+| GET/PUT/DELETE | `/restaurants/{restaurantId}/locations/{id}` | Get / update / delete a location |
+| GET/POST | `/locations/{locationId}/menus` | List / create menus |
+| GET/PUT/DELETE | `/locations/{locationId}/menus/{id}` | Get / update / delete a menu |
+| GET/POST | `/menus/{menuId}/items` | List / create menu items |
+| GET/PUT/DELETE | `/menus/{menuId}/items/{id}` | Get / update / delete a menu item |
+
+Admin endpoints on port 8081: `/healthcheck`, `/metrics`
 
 ## Coding Conventions
 
@@ -65,25 +100,30 @@ docker-compose up
 
 ## Database
 
-- All schema changes go through Flyway migrations in `src/main/resources/migrations/`.
+- All schema changes go through Flyway migrations in `app/src/main/resources/migrations/`.
 - Migration files are named `V{N}__{description}.sql` (double underscore).
+- Migrations run automatically on app startup via Flyway.
 - Use JDBI3 for data access — write explicit SQL, no ORM magic.
 - Multi-tenant: queries should always scope by restaurant/location ID.
+- Connection: `PGPASSWORD=rop psql -h localhost -U rop -d restaurant_order_platform`
 
 ## Messaging
 
-- Pulsar consumer runs as a DropWizard managed lifecycle object.
+- Pulsar consumer runs as a DropWizard managed lifecycle object (`OrderEventConsumer`).
 - Order events use JSON serialization with Jackson.
 - Subscribes to `persistent://public/default/order-events` topic with `Shared` subscription.
-- Deduplication via unique `eventId` constraint in the database.
-- Failed messages route to a dead letter topic via Pulsar's `deadLetterPolicy`.
+- Deduplication via unique `eventId` constraint in the `order_events` table.
+- Failed messages route to a dead letter topic (`order-events-dlq`) after 3 retries.
+- Idempotent upsert into `orders` table via PostgreSQL `ON CONFLICT`.
+- Metrics counters: `order-events.processed`, `order-events.duplicates`, `order-events.errors` (visible at `:8081/metrics`).
 
 ## Testing
 
-- Unit tests use JUnit 5 and Mockito-Kotlin.
-- Integration tests use Testcontainers for Postgres and Pulsar.
-- Resource tests use DropWizard's `ResourceExtension` for in-process testing.
+- Unit tests use JUnit 5 and Mockito-Kotlin, written alongside features.
+- Resource tests use DropWizard's `ResourceExtension` for in-process HTTP testing.
+- Integration tests (planned) will use Testcontainers for Postgres and Pulsar.
 - Test class names end with `Test` (unit) or `IntegrationTest` (integration).
+- `ResourceExtension` requires `@ExtendWith(DropwizardExtensionsSupport::class)` and `.setMapper(jacksonObjectMapper().findAndRegisterModules())` for Kotlin data class support.
 
 ## Commit Style
 

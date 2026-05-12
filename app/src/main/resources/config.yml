@@ -18,7 +18,7 @@ database:
   maxSize: 8
 
 pulsar:
-  serviceUrl: pulsar://localhost:6650
+  serviceUrl: pulsar://127.0.0.1:6650
   topic: persistent://public/default/order-events
   subscription: order-sync
   deadLetterTopic: persistent://public/default/order-events-dlq

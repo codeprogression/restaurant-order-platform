@@ -10,7 +10,7 @@ class PulsarConfig {
     /** Pulsar broker service URL (e.g. `pulsar://localhost:6650`). */
     @NotEmpty
     @JsonProperty
-    var serviceUrl: String = "pulsar://localhost:6650"
+    var serviceUrl: String = "pulsar://127.0.0.1:6650"
 
     /** Fully-qualified topic name for order events. */
     @NotEmpty

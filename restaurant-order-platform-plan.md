@@ -188,20 +188,24 @@ restaurant-order-platform/
    - `GET /features/{name}/evaluate?locationId={id}` — evaluate for a location
 5. Unit test rollout distribution (e.g., 30% rollout should enable ~30% of a set of location IDs)
 
-### Phase 4: Testing (~1.5 hours)
+### Testing Approach (continuous, not a separate phase)
 
-1. Unit tests:
-   - `OrderSyncProcessor` — dedup logic, out-of-order handling, error cases
-   - `FeatureFlagService` — rollout percentage boundaries (0%, 50%, 100%), deterministic hashing
-   - Resource classes — request validation, error responses (using DropWizard's `ResourceExtension`)
-2. Integration tests with Testcontainers:
+Unit tests are written alongside each feature to prove the design as it's built:
+- `OrderSyncProcessorTest` — dedup logic, status mapping, error handling, metrics (done)
+- `RestaurantResourceTest`, `LocationResourceTest`, `MenuResourceTest`, `MenuItemResourceTest` — HTTP status codes, validation, CRUD behavior via DropWizard's `ResourceExtension` (done)
+- `FeatureFlagServiceTest` — rollout percentage boundaries (0%, 50%, 100%), deterministic hashing (with Phase 3)
+- `GenerateOrders` smoke-test script — publishes sample events to local Pulsar (done)
+
+### Phase 4: Integration Testing (~1.5 hours)
+
+1. Integration tests with Testcontainers:
    - `RestaurantApiIntegrationTest` — spin up Postgres, run migrations, test full CRUD lifecycle
    - `OrderSyncIntegrationTest` — spin up Postgres + Pulsar, publish events, verify order state in DB, verify dedup, verify dead letter topic
-3. Use JUnit 5 with `@Testcontainers` annotation
+2. Use JUnit 5 with `@Testcontainers` annotation
 
-### Phase 5: Scripts + Load Testing (~30 min)
+### Phase 5: Load Testing (~30 min)
 
-1. `generate-orders.kt` — Kotlin script that publishes N order events to Pulsar with configurable:
+1. Enhance `GenerateOrders` with configurable:
    - Number of locations
    - Events per second
    - Percentage of duplicate events (to exercise dedup)
